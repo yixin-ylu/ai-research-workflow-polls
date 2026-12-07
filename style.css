@@ -64,9 +64,9 @@ nav { display: flex; gap: .4em; }
 .legend { display: flex; flex-wrap: wrap; gap: 1em; margin-top: .6em; font-size: .88em; color: var(--muted); }
 .legend i { display: inline-block; width: .8em; height: .8em; border-radius: 2px; margin-right: .35em; vertical-align: -1px; }
 
-.cloud { text-align: center; line-height: 1.6; padding: .5em 0; }
-.cloud span { display: inline-block; margin: 0 .35em; color: var(--accent); font-weight: 600; }
-.cloud span:nth-child(3n+2) { color: #2f7d5b; } .cloud span:nth-child(3n) { color: #7a4e9a; }
+.cloud { position: relative; height: 340px; overflow: hidden; }
+.cloud span { position: absolute; visibility: hidden; white-space: nowrap; line-height: 1; letter-spacing: -0.01em; cursor: default; }
+.cloud.big { height: calc(100vh - 260px); min-height: 360px; }
 
 /* present mode */
 .present { display: grid; grid-template-columns: 1fr 280px; gap: 2.5em; padding: 2.5em 3em 5em; min-height: calc(100vh - 80px); }
@@ -78,7 +78,6 @@ nav { display: flex; gap: .4em; }
 .bars.big .track { height: 1.4em; }
 .stack.big { height: 4em; font-size: 1.5em; margin-top: 1em; }
 .present .legend { font-size: 1.2em; }
-.cloud.big { font-size: 1.7em; }
 .pside { text-align: center; align-self: start; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1.2em; }
 .pside img { width: 100%; display: block; }
 .pside p { margin: .4em 0 0; font-weight: 600; }

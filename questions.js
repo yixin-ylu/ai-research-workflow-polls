@@ -32,10 +32,6 @@ window.POLL_QUESTIONS = [
               "3. Trust and checking", "4. Transparency and shared norms",
               "5. Careers, training and mentoring", "6. New questions at the IS-OM-marketing interface"] },
 
-  { id: "caught_error", section: "Trust and checking", type: "single",
-    text: "Have you caught an AI error in your research, for example a reference that does not exist?",
-    options: ["Yes, several times", "Once or twice", "Not yet", "Haven't used it enough to say"] },
-
   { id: "disclose", section: "Transparency and shared norms", type: "multi",
     text: "To whom should we disclose AI use?",
     hint: "Select all that apply",
@@ -43,10 +39,6 @@ window.POLL_QUESTIONS = [
 
   { id: "s1", section: "Agree, unsure or disagree?", type: "scale",
     text: "AI will make research more accessible to scholars at less-resourced institutions.",
-    options: ["Agree", "Unsure", "Disagree"] },
-
-  { id: "s3", section: "Agree, unsure or disagree?", type: "scale",
-    text: "Using AI to draft text should always be disclosed.",
     options: ["Agree", "Unsure", "Disagree"] },
 
   { id: "s5", section: "Agree, unsure or disagree?", type: "scale",

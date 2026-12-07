@@ -91,12 +91,8 @@
     if (!n) return `<p class="empty">No answers yet</p>`;
 
     if (q.type === "word") {
-      const words = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, big ? 60 : 30);
-      const max = words[0][1];
-      return `<div class="cloud${big ? " big" : ""}">` + words.map(([w, c]) => {
-        const s = 0.9 + 2.2 * Math.sqrt(c / max);
-        return `<span style="font-size:${s.toFixed(2)}em;opacity:${(0.55 + 0.45 * c / max).toFixed(2)}" title="${c}">${esc(w)}</span>`;
-      }).join(" ") + `</div>`;
+      const words = Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, big ? 80 : 50);
+      return `<div class="cloud${big ? " big" : ""}" data-words="${esc(JSON.stringify(words))}"></div>`;
     }
 
     if (q.type === "scale") {
@@ -117,6 +113,54 @@
         <div class="val">${c} <small>${p}%</small></div></div>`;
     }).join("") + `</div>`;
   }
+
+  // Spiral word cloud: biggest words in the centre, others placed outward without overlapping.
+  const CLOUD_COLORS = ["#1f4e79", "#2f7d5b", "#7a4e9a", "#c2603a", "#3d7ea6", "#8a6d1f"];
+  function layoutClouds() {
+    document.querySelectorAll(".cloud[data-words]").forEach(el => {
+      if (!el.offsetParent) return; // hidden (other view)
+      const words = JSON.parse(el.dataset.words);
+      el.innerHTML = "";
+      if (!words.length) return;
+      const W = el.clientWidth, H = el.clientHeight;
+      const big = el.classList.contains("big");
+      const max = words[0][1], min = words[words.length - 1][1];
+      const fMax = Math.min(big ? 150 : 96, W / 5, H / 3.2), fMin = big ? 22 : 15;
+      const placed = [];
+      const hits = r => placed.some(p => r.x < p.x + p.w && r.x + r.w > p.x && r.y < p.y + p.h && r.y + r.h > p.y);
+      words.forEach(([w, c], i) => {
+        const t = max === min ? 1 : (c - min) / (max - min);
+        let size = fMin + (fMax - fMin) * Math.sqrt(t);
+        const span = document.createElement("span");
+        span.textContent = w;
+        span.title = `${w}: ${c}`;
+        span.style.color = CLOUD_COLORS[i % CLOUD_COLORS.length];
+        span.style.fontWeight = t > 0.5 ? 750 : 600;
+        el.appendChild(span);
+        for (let tries = 0; tries < 3; tries++, size *= 0.8) {
+          span.style.fontSize = size + "px";
+          const bw = span.offsetWidth + 10, bh = span.offsetHeight * 0.95;
+          const ratio = W / H;
+          for (let a = 0; a < 600; a += 0.35) {
+            const r = 2.2 * a;
+            const x = W / 2 + r * Math.cos(a) * Math.sqrt(ratio) - bw / 2;
+            const y = H / 2 + r * Math.sin(a) / Math.sqrt(ratio) - bh / 2;
+            if (x < 0 || y < 0 || x + bw > W || y + bh > H) { if (r > Math.max(W, H)) break; continue; }
+            const rect = { x, y, w: bw, h: bh };
+            if (!hits(rect)) {
+              placed.push(rect);
+              span.style.left = x + 5 + "px";
+              span.style.top = y - span.offsetHeight * 0.02 + "px";
+              span.style.visibility = "visible";
+              return;
+            }
+          }
+        }
+        span.remove(); // no room left
+      });
+    });
+  }
+  window.addEventListener("resize", () => { clearTimeout(window.__lc); window.__lc = setTimeout(layoutClouds, 150); });
 
   function meta(q) {
     const { n } = tally(q);
@@ -144,6 +188,7 @@
   function render() {
     document.getElementById("count").textContent = Object.keys(data).length;
     if (mode === "grid") renderGrid(); else renderPresent();
+    layoutClouds();
   }
 
   function setMode(m) {
@@ -181,7 +226,9 @@
   const status = document.getElementById("status");
   if (demo) {
     status.textContent = "demo data";
-    const words = ["curious", "cautious", "excited", "sceptical", "hopeful", "overwhelmed", "optimistic", "curious", "cautious", "curious"];
+    const words = ["curious", "curious", "curious", "curious", "cautious", "cautious", "cautious", "excited", "excited",
+      "sceptical", "sceptical", "hopeful", "hopeful", "overwhelmed", "optimistic", "intrigued", "wary", "energised",
+      "uncertain", "pragmatic", "ambivalent", "inspired", "concerned", "open", "empowered", "conflicted", "watchful"];
     const pick = a => a[Math.floor(Math.random() * a.length)];
     for (let i = 0; i < 34; i++) {
       const r = {};
