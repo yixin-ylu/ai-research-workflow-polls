@@ -1,0 +1,8 @@
+// Paste your Firebase Realtime Database URL here (see README, step 2).
+// Example: "https://ai-research-polls-default-rtdb.europe-west1.firebasedatabase.app"
+window.POLL_CONFIG = {
+  databaseURL: "",
+  // Votes are stored under sessions/<session>/. Change this to start a fresh set of results,
+  // or add ?session=test to any URL to try things out without touching the real results.
+  session: "2026-12-07"
+};

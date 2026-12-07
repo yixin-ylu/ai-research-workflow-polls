@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI-Powered Research Workflows: Polls</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="vote">
+<header class="top">
+  <h1>AI-Powered Research Workflows</h1>
+  <p class="sub">Anonymous polls for our open conversation. Answers save as you tap, and you can change them at any time.</p>
+</header>
+
+<div id="setup" class="notice" hidden>
+  The polls are not connected to a database yet. Add your Firebase URL to <code>config.js</code> (see README).
+</div>
+
+<main id="questions"></main>
+
+<footer class="foot">
+  <p>No names or emails are collected. Results are shown in aggregate only (Chatham House Rule).</p>
+</footer>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="questions.js"></script>
+<script src="store.js"></script>
+<script>
+(function () {
+  const qs = window.POLL_QUESTIONS;
+  const box = document.getElementById("questions");
+  const toast = document.getElementById("toast");
+  const memKey = "poll-answers-" + PollStore.session;
+  const mem = JSON.parse(localStorage.getItem(memKey) || "{}");
+  if (!PollStore.configured) document.getElementById("setup").hidden = false;
+
+  let toastTimer;
+  function say(msg, bad) {
+    toast.textContent = msg;
+    toast.className = "toast show" + (bad ? " bad" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.className = "toast", 1600);
+  }
+
+  async function save(q, value, card) {
+    mem[q.id] = value;
+    localStorage.setItem(memKey, JSON.stringify(mem));
+    if (!PollStore.configured) return say("Not connected: see config.js", true);
+    try {
+      await PollStore.saveAnswer(q.id, value);
+      card.classList.add("done");
+      say("Saved ✓");
+    } catch (e) {
+      say("Could not save. Check your connection and try again.", true);
+    }
+  }
+
+  let lastSection = null;
+  qs.forEach((q, i) => {
+    if (q.section !== lastSection) {
+      const h = document.createElement("h2");
+      h.className = "section";
+      h.textContent = q.section;
+      box.appendChild(h);
+      lastSection = q.section;
+    }
+    const card = document.createElement("section");
+    card.className = "card" + (mem[q.id] != null ? " done" : "");
+    card.id = q.id;
+    card.innerHTML = `<p class="qnum">Question ${i + 1} of ${qs.length}</p>
+      <h3>${q.text}</h3>${q.hint ? `<p class="hint">${q.hint}</p>` : ""}`;
+
+    if (q.type === "word") {
+      const form = document.createElement("form");
+      form.className = "word";
+      form.innerHTML = `<input type="text" maxlength="30" autocomplete="off" placeholder="Your word"
+        value="${(mem[q.id] || "").replace(/"/g, "&quot;")}"><button type="submit">Send</button>`;
+      form.onsubmit = e => {
+        e.preventDefault();
+        const v = form.querySelector("input").value.trim().split(/\s+/)[0] || "";
+        form.querySelector("input").value = v;
+        save(q, v ? v.toLowerCase().replace(/[^\p{L}\p{N}'-]/gu, "") : null, card);
+      };
+      card.appendChild(form);
+    } else {
+      const multi = q.type === "multi";
+      const opts = document.createElement("div");
+      opts.className = "opts" + (q.type === "scale" ? " scale" : "");
+      q.options.forEach(o => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "opt";
+        b.textContent = o;
+        const cur = mem[q.id];
+        if (multi ? (cur || []).includes(o) : cur === o) b.classList.add("on");
+        b.setAttribute("aria-pressed", b.classList.contains("on"));
+        b.onclick = () => {
+          if (multi) {
+            let cur = (mem[q.id] || []).slice();
+            if (cur.includes(o)) cur = cur.filter(x => x !== o);
+            else {
+              if (q.max && cur.length >= q.max) return say(`Pick up to ${q.max}`, true);
+              cur.push(o);
+            }
+            b.classList.toggle("on");
+            b.setAttribute("aria-pressed", b.classList.contains("on"));
+            save(q, cur, card);
+          } else {
+            opts.querySelectorAll(".opt").forEach(x => { x.classList.remove("on"); x.setAttribute("aria-pressed", false); });
+            b.classList.add("on");
+            b.setAttribute("aria-pressed", true);
+            save(q, o, card);
+          }
+        };
+        opts.appendChild(b);
+      });
+      card.appendChild(opts);
+    }
+    box.appendChild(card);
+  });
+
+  // Jump to a question with #id (handy if the presenter says "answer question 6 now")
+  if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
+})();
+</script>
+</body>
+</html>

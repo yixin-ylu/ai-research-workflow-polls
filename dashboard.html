@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Poll results: AI-Powered Research Workflows</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="dash">
+<header class="dbar">
+  <div>
+    <h1>AI-Powered Research Workflows: live results</h1>
+    <p class="sub"><span id="count">0</span> respondents · <span id="status" class="status">connecting…</span><span id="sess"></span></p>
+  </div>
+  <nav>
+    <button id="btnGrid" class="tab on">All questions</button>
+    <button id="btnPresent" class="tab">Present</button>
+    <button id="btnQR" class="tab">QR code</button>
+  </nav>
+</header>
+
+<div id="setup" class="notice" hidden>
+  Not connected to a database yet. Add your Firebase URL to <code>config.js</code> (see README), or open
+  <a href="?demo=1">dashboard.html?demo=1</a> to preview with made-up data.
+</div>
+
+<main id="grid" class="grid"></main>
+
+<main id="present" class="present" hidden>
+  <div class="pmain">
+    <p class="psec" id="psec"></p>
+    <h2 id="ptitle"></h2>
+    <p class="pmeta" id="pmeta"></p>
+    <div id="pchart"></div>
+  </div>
+  <aside class="pside">
+    <img src="qr.svg" alt="QR code linking to the poll">
+    <p>Scan to vote</p>
+    <p class="url" id="purl"></p>
+  </aside>
+  <div class="pnav">
+    <button id="prev" aria-label="Previous question">←</button>
+    <span id="pos"></span>
+    <button id="next" aria-label="Next question">→</button>
+  </div>
+</main>
+
+<div id="qr" class="qrfull" hidden>
+  <img src="qr.svg" alt="QR code linking to the poll">
+  <p class="big">Scan to join the polls</p>
+  <p class="url" id="qurl"></p>
+  <p class="hint">Press Esc or click to close</p>
+</div>
+
+<script src="config.js"></script>
+<script src="questions.js"></script>
+<script src="store.js"></script>
+<script>
+(function () {
+  const qs = window.POLL_QUESTIONS;
+  const params = new URLSearchParams(location.search);
+  const demo = params.has("demo");
+  const pollURL = new URL("./", location.href).href.replace(/\?.*$/, "");
+  document.getElementById("purl").textContent = pollURL.replace(/^https?:\/\//, "");
+  document.getElementById("qurl").textContent = pollURL.replace(/^https?:\/\//, "");
+  if (PollStore.session !== (POLL_CONFIG.session || "default"))
+    document.getElementById("sess").textContent = ` · session “${PollStore.session}”`;
+
+  let data = {};
+  let mode = "grid", idx = 0;
+
+  // ---------- aggregation ----------
+  function tally(q) {
+    const counts = {}; let n = 0;
+    (q.options || []).forEach(o => counts[o] = 0);
+    Object.values(data).forEach(r => {
+      const v = r && r[q.id];
+      if (v == null || v === "") return;
+      n++;
+      const vals = Array.isArray(v) ? v : (typeof v === "object" ? Object.values(v) : [v]);
+      vals.forEach(x => { if (x) counts[x] = (counts[x] || 0) + 1; });
+    });
+    return { counts, n };
+  }
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  // ---------- rendering ----------
+  function chart(q, big) {
+    const { counts, n } = tally(q);
+    if (!n) return `<p class="empty">No answers yet</p>`;
+
+    if (q.type === "word") {
+      const words = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, big ? 60 : 30);
+      const max = words[0][1];
+      return `<div class="cloud${big ? " big" : ""}">` + words.map(([w, c]) => {
+        const s = 0.9 + 2.2 * Math.sqrt(c / max);
+        return `<span style="font-size:${s.toFixed(2)}em;opacity:${(0.55 + 0.45 * c / max).toFixed(2)}" title="${c}">${esc(w)}</span>`;
+      }).join(" ") + `</div>`;
+    }
+
+    if (q.type === "scale") {
+      const segs = q.options.map((o, i) => {
+        const p = 100 * counts[o] / n;
+        return p ? `<div class="seg s${i}" style="width:${p}%"><span>${Math.round(p)}%</span></div>` : "";
+      }).join("");
+      const legend = q.options.map((o, i) => `<span><i class="s${i}"></i>${o} (${counts[o]})</span>`).join("");
+      return `<div class="stack${big ? " big" : ""}">${segs}</div><div class="legend">${legend}</div>`;
+    }
+
+    // single / multi: horizontal bars, options in their original order
+    const max = Math.max(...Object.values(counts), 1);
+    return `<div class="bars${big ? " big" : ""}">` + q.options.map(o => {
+      const c = counts[o] || 0, p = Math.round(100 * c / n);
+      return `<div class="row"><div class="lab">${esc(o)}</div>
+        <div class="track"><div class="fill" style="width:${100 * c / max}%"></div></div>
+        <div class="val">${c} <small>${p}%</small></div></div>`;
+    }).join("") + `</div>`;
+  }
+
+  function meta(q) {
+    const { n } = tally(q);
+    const kind = q.type === "multi" ? " · multiple answers allowed, % of respondents" : "";
+    return `${n} answer${n === 1 ? "" : "s"}${kind}`;
+  }
+
+  function renderGrid() {
+    const g = document.getElementById("grid");
+    g.innerHTML = qs.map((q, i) => `<section class="card${q.type === "word" ? " wide" : ""}" data-i="${i}">
+        <p class="qnum">${i + 1}. ${esc(q.section)}</p><h3>${esc(q.text)}</h3>
+        <p class="hint">${meta(q)}</p>${chart(q, false)}</section>`).join("");
+    g.querySelectorAll(".card").forEach(c => c.onclick = () => { idx = +c.dataset.i; setMode("present"); });
+  }
+
+  function renderPresent() {
+    const q = qs[idx];
+    document.getElementById("psec").textContent = q.section;
+    document.getElementById("ptitle").textContent = q.text;
+    document.getElementById("pmeta").textContent = meta(q);
+    document.getElementById("pchart").innerHTML = chart(q, true);
+    document.getElementById("pos").textContent = `${idx + 1} / ${qs.length}`;
+  }
+
+  function render() {
+    document.getElementById("count").textContent = Object.keys(data).length;
+    if (mode === "grid") renderGrid(); else renderPresent();
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.getElementById("grid").hidden = m !== "grid";
+    document.getElementById("present").hidden = m !== "present";
+    document.getElementById("btnGrid").classList.toggle("on", m === "grid");
+    document.getElementById("btnPresent").classList.toggle("on", m === "present");
+    history.replaceState(null, "", m === "present" ? `#q${idx + 1}` : "#");
+    render();
+  }
+
+  function toggleQR(show) {
+    document.getElementById("qr").hidden = !show;
+  }
+
+  document.getElementById("btnGrid").onclick = () => setMode("grid");
+  document.getElementById("btnPresent").onclick = () => setMode("present");
+  document.getElementById("btnQR").onclick = () => toggleQR(true);
+  document.getElementById("qr").onclick = () => toggleQR(false);
+  document.getElementById("prev").onclick = () => { idx = (idx - 1 + qs.length) % qs.length; setMode("present"); };
+  document.getElementById("next").onclick = () => { idx = (idx + 1) % qs.length; setMode("present"); };
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") return toggleQR(false);
+    if (e.key === "q" || e.key === "Q") return toggleQR(document.getElementById("qr").hidden);
+    if (e.key === "g" || e.key === "G") return setMode("grid");
+    if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); idx = mode === "grid" ? idx : (idx + 1) % qs.length; setMode("present"); }
+    if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); idx = (idx - 1 + qs.length) % qs.length; setMode("present"); }
+  });
+
+  const m = location.hash.match(/^#q(\d+)$/);
+  if (m) { idx = Math.min(qs.length, Math.max(1, +m[1])) - 1; mode = "present"; }
+
+  // ---------- data ----------
+  const status = document.getElementById("status");
+  if (demo) {
+    status.textContent = "demo data";
+    const words = ["curious", "cautious", "excited", "sceptical", "hopeful", "overwhelmed", "optimistic", "curious", "cautious", "curious"];
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    for (let i = 0; i < 34; i++) {
+      const r = {};
+      qs.forEach(q => {
+        if (Math.random() < 0.12) return;
+        if (q.type === "word") r[q.id] = pick(words);
+        else if (q.type === "multi") r[q.id] = q.options.filter(() => Math.random() < (q.max ? 0.4 : 0.35)).slice(0, q.max || 99);
+        else r[q.id] = pick(q.options);
+      });
+      data["d" + i] = r;
+    }
+    setMode(mode);
+  } else if (!PollStore.configured) {
+    document.getElementById("setup").hidden = false;
+    status.textContent = "not connected";
+    setMode(mode);
+  } else {
+    setMode(mode);
+    PollStore.subscribe(d => { data = d; render(); }, s => {
+      status.textContent = s === "live" ? "● live" : s;
+      status.className = "status " + s;
+    });
+  }
+})();
+</script>
+</body>
+</html>

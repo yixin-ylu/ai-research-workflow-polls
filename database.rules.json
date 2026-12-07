@@ -1,0 +1,20 @@
+{
+  "rules": {
+    "sessions": {
+      "$session": {
+        ".validate": "$session.matches(/^[A-Za-z0-9_-]{1,40}$/)",
+        "responses": {
+          ".read": true,
+          "$client": {
+            ".write": true,
+            ".validate": "$client.matches(/^[A-Za-z0-9_]{1,40}$/)",
+            "$q": {
+              ".validate": "$q.matches(/^[a-z0-9_]{1,20}$/) && (newData.isString() ? newData.val().length <= 120 : newData.hasChildren())",
+              "$i": { ".validate": "newData.isString() && newData.val().length <= 120" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
