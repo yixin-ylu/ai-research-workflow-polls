@@ -248,7 +248,7 @@
   } else {
     setMode(mode);
     PollStore.subscribe(d => { data = d; render(); }, s => {
-      status.textContent = s === "live" ? "● live" : s;
+      status.textContent = PollStore.closed ? (s === "live" ? "voting closed · final results" : s) : (s === "live" ? "● live" : s);
       status.className = "status " + s;
     });
   }

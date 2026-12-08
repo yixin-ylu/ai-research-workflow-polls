@@ -16,6 +16,10 @@
   The polls are not connected to a database yet. Add your Firebase URL to <code>config.js</code> (see README).
 </div>
 
+<div id="closed" class="notice closed" hidden>
+  <strong>Voting is closed.</strong> Thank you for taking part! The results will be shared in the session summary.
+</div>
+
 <main id="questions"></main>
 
 <footer class="foot">
@@ -34,6 +38,11 @@
   const toast = document.getElementById("toast");
   const memKey = "poll-answers-" + PollStore.session;
   const mem = JSON.parse(localStorage.getItem(memKey) || "{}");
+  if (PollStore.closed) {
+    document.getElementById("closed").hidden = false;
+    document.querySelector(".top .sub").hidden = true;
+    return;
+  }
   if (!PollStore.configured) document.getElementById("setup").hidden = false;
 
   let toastTimer;

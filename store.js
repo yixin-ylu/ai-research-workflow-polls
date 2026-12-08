@@ -18,6 +18,7 @@
   }
 
   async function saveAnswer(qid, value) {
+    if (cfg.closed) throw new Error("Voting is closed");
     const res = await fetch(`${root}/${clientId()}/${qid}.json`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
@@ -54,5 +55,5 @@
     }
   }
 
-  window.PollStore = { configured: !!base, session, clientId, saveAnswer, fetchAll, subscribe };
+  window.PollStore = { closed: !!cfg.closed, configured: !!base, session, clientId, saveAnswer, fetchAll, subscribe };
 })();
